@@ -1,0 +1,39 @@
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Project
+metadata:
+  name: paved-road-service
+spec:
+  promotionPolicies:
+    # Dev environment - auto promote
+    - stage: dev
+      autoPromotionEnabled: true
+    
+    # Lab/QA environments
+    - stage: qa1
+      autoPromotionEnabled: true
+    - stage: qa2
+      autoPromotionEnabled: false
+    - stage: qa3
+      autoPromotionEnabled: false
+    
+    # Production preview - manual gate
+    - stage: preview
+      autoPromotionEnabled: false
+    
+    # Production - manual gate (only after preview)
+    - stage: prod
+      autoPromotionEnabled: false
+    
+    # Shadow prod environments - auto follow prod
+    - stage: devprod
+      autoPromotionEnabled: true
+    - stage: qaprod
+      autoPromotionEnabled: true
+    
+    # Prod flavors - auto promote after prod
+    - stage: pp1
+      autoPromotionEnabled: true
+    - stage: apptest1
+      autoPromotionEnabled: true
+    - stage: apptest2
+      autoPromotionEnabled: true

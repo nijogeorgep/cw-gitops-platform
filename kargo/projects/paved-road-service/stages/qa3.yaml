@@ -1,0 +1,23 @@
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: qa3
+  namespace: kargo-project-paved-road-service
+spec:
+  subscriptions:
+    upstreamStages: 
+      - name: qa1
+  
+  promotionMechanisms:
+    gitRepoUpdates:
+      - repoURL: https://github.com/cloudwalkersinc/paved-road-service-config.git
+        writeBranch: main
+        helm:
+          images:
+            - image: cloudwalkersinc/paved-road-service
+              valuesFilePath: environments/lab/qa3.yaml
+              key: image.tag
+    
+    argoCDAppUpdates:
+      - appName: paved-road-lab-qa3
+        appNamespace: argocd

@@ -1,0 +1,172 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: paved-road-service
+  namespace: argocd
+spec:
+  # Generate an Application for each environment/flavor combination
+  generators:
+    - list:
+        elements:
+          # ============================================
+          # DEV ENVIRONMENT
+          # ============================================
+          - env: dev
+            flavor: dev
+            namespace: paved-road-dev
+            autoSync: 'true'
+            prune: 'true'
+            selfHeal: 'true'
+            syncWave: '0'
+            
+          - env: dev
+            flavor: devprod
+            namespace: paved-road-dev-prod-shadow
+            autoSync: 'true'
+            prune: 'true'
+            selfHeal: 'true'
+            syncWave: '0'
+            followsProd: 'true'
+            
+          # ============================================
+          # LAB ENVIRONMENT (QA)
+          # ============================================
+          - env: lab
+            flavor: qa1
+            namespace: paved-road-qa1
+            autoSync: 'true'
+            prune: 'true'
+            selfHeal: 'true'
+            syncWave: '0'
+            
+          - env: lab
+            flavor: qa2
+            namespace: paved-road-qa2
+            autoSync: 'true'
+            prune: 'true'
+            selfHeal: 'true'
+            syncWave: '0'
+            
+          - env: lab
+            flavor: qa3
+            namespace: paved-road-qa3
+            autoSync: 'true'
+            prune: 'true'
+            selfHeal: 'true'
+            syncWave: '0'
+            
+          - env: lab
+            flavor: qaprod
+            namespace: paved-road-qa-prod-shadow
+            autoSync: 'true'
+            prune: 'true'
+            selfHeal: 'true'
+            syncWave: '0'
+            followsProd: 'true'
+            
+          # ============================================
+          # PROD ENVIRONMENT
+          # ============================================
+          - env: prod
+            flavor: preview
+            namespace: paved-road-prod-preview
+            autoSync: 'false'
+            prune: 'true'
+            selfHeal: 'false'
+            syncWave: '0'
+            isProdPreview: 'true'
+            
+          - env: prod
+            flavor: prod
+            namespace: paved-road-prod
+            autoSync: 'false'
+            prune: 'true'
+            selfHeal: 'false'
+            syncWave: '1'
+            isProduction: 'true'
+            
+          - env: prod
+            flavor: pp1
+            namespace: paved-road-prod-pp1
+            autoSync: 'true'
+            prune: 'true'
+            selfHeal: 'true'
+            syncWave: '1'
+            
+          - env: prod
+            flavor: apptest1
+            namespace: paved-road-prod-apptest1
+            autoSync: 'true'
+            prune: 'true'
+            selfHeal: 'true'
+            syncWave: '1'
+            
+          - env: prod
+            flavor: apptest2
+            namespace: paved-road-prod-apptest2
+            autoSync: 'true'
+            prune: 'true'
+            selfHeal: 'true'
+            syncWave: '1'
+  
+  template:
+    metadata:
+      name: 'paved-road-{{env}}-{{flavor}}'
+      labels:
+        environment: '{{env}}'
+        flavor: '{{flavor}}'
+        follows-prod: '{{followsProd}}'
+        is-production: '{{isProduction}}'
+        is-prod-preview: '{{isProdPreview}}'
+      annotations:
+        argocd.argoproj.io/sync-wave: '{{syncWave}}'
+        notifications.argoproj.io/subscribe.on-sync-succeeded.slack: gitops-notifications
+    
+    spec:
+      project: default
+      
+      source:
+        repoURL: https://github.com/cloudwalkersinc/paved-road-service.git
+        targetRevision: main
+        path: .
+        
+        helm:
+          releaseName: 'paved-road-{{flavor}}'
+          valueFiles:
+            - 'gitops/environments/{{env}}/{{flavor}}.yaml'
+          
+          parameters:
+            - name: nameOverride
+              value: 'paved-road-{{flavor}}'
+      
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{namespace}}'
+      
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+          allowEmpty: false
+        
+        syncOptions:
+          - CreateNamespace=true
+          - PruneLast=true
+          - RespectIgnoreDifferences=true
+        
+        retry:
+          limit: 5
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m
+      
+      ignoreDifferences:
+        - group: apps
+          kind: Deployment
+          jsonPointers:
+            - /spec/replicas
+        - group: autoscaling
+          kind: HorizontalPodAutoscaler
+          jsonPointers:
+            - /status

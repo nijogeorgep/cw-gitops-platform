@@ -1,0 +1,12 @@
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  name: paved-road-service
+  namespace: kargo-project-paved-road-service
+spec:
+  subscriptions:
+    - image:
+        repoURL: cloudwalkersinc/paved-road-service
+        semverConstraint: ^1.0.0
+        platform: linux/amd64
+        discoveryLimit: 20

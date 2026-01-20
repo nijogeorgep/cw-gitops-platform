@@ -1,0 +1,81 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: paved-road-service-backstage
+  namespace: argocd
+spec:
+  # Use Plugin generator to fetch application metadata from Backstage
+  generators:
+    - plugin:
+        configMapRef:
+          name: argocd-applicationset-backstage-plugin
+        # Input parameters passed to the plugin script
+        input:
+          parameters: {}
+        # Environment variables for the plugin script
+        requeueAfterSeconds: 300  # Re-query Backstage every 5 minutes
+        
+  template:
+    metadata:
+      name: '{{appName}}-{{flavor}}'
+      labels:
+        app: '{{appName}}'
+        environment: '{{environment}}'
+        flavor: '{{flavor}}'
+        product: '{{productName}}'
+        team: '{{team}}'
+        managed-by: argocd
+        backstage-managed: 'true'
+      annotations:
+        argocd.argoproj.io/manifest-generate-paths: .
+        backstage.io/owner: '{{owner}}'
+        backstage.io/product: '{{productName}}'
+        backstage.io/cost-center: '{{costCenter}}'
+    spec:
+      project: default
+      
+      source:
+        # Update this to your Git repository
+        repoURL: https://github.com/cloudwalkersinc/paved-road-service.git
+        targetRevision: HEAD
+        path: .
+        helm:
+          releaseName: '{{appName}}'
+          valueFiles:
+            - 'gitops/environments/{{environment}}/{{flavor}}.yaml'
+          values: |
+            # Namespace derived from Backstage productName
+            namespaceOverride: {{namespace}}
+            
+            # Backstage metadata injection
+            metadata:
+              labels:
+                app.kubernetes.io/name: {{appName}}
+                app.kubernetes.io/instance: {{appName}}-{{flavor}}
+                app.kubernetes.io/environment: {{environment}}
+                backstage.io/product-name: {{productName}}
+                backstage.io/team: {{team}}
+                backstage.io/owner: {{owner}}
+                backstage.io/cost-center: {{costCenter}}
+                backstage.io/application-type: {{applicationType}}
+              
+            fullnameOverride: {{appName}}
+      
+      destination:
+        server: https://kubernetes.default.svc
+        # Namespace is dynamically set from Backstage productName metadata
+        namespace: '{{namespace}}'
+      
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m
